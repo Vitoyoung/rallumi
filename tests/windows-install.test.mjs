@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createServer } from 'node:net';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -54,6 +55,8 @@ test('Windows launchers register one path, retain the port and require exact del
   delete env.ROOM_PORT;
   assert.equal(runBatch('Install', env).status, 0);
   assert.equal(config().env.ROOM_PORT, port);
+  // After keep-data removal there is no installed port to discover.
+  env.ROOM_PORT = port;
   assert.notEqual(runBatch('Uninstall', env, 'DELETE\r\n').status, 0);
   assert.equal(existsSync(path.join(base, 'install')), true);
   assert.equal(runBatch('Uninstall', env).status, 0);
@@ -73,4 +76,21 @@ test('Windows refuses a corrupt cached Node executable before running it', onWin
   assert.notEqual(run.status, 0);
   assert.match(run.stderr + run.stdout, /SHA-256 mismatch/);
   assert.equal(existsSync(path.join(base, 'install')), false);
+});
+
+test('Windows leaves installed files untouched when a new port is busy', onWindows, async t => {
+  const busy = createServer(socket => socket.destroy());
+  await new Promise(resolve => busy.listen(0, '127.0.0.1', resolve));
+  t.after(() => busy.close());
+  const home = mkdtempSync(path.join(tmpdir(), 'rallumi port '));
+  const env = { ...process.env, ...installEnv(home), ROOM_PORT: String(busy.address().port) };
+  const marker = path.join(testBase(home), 'install', 'service', 'old.txt');
+  mkdirSync(path.dirname(marker), { recursive: true });
+  writeFileSync(marker, 'keep');
+  const setup = spawnSync(process.execPath, [path.join(repoRoot, 'setup.mjs'), process.execPath],
+    { env, windowsHide: true, encoding: 'utf8', timeout: 20000 });
+  assert.notEqual(setup.status, 0);
+  assert.match(setup.stderr, /is in use/);
+  assert.equal(busy.listening, true);
+  assert.equal(readFileSync(marker, 'utf8'), 'keep');
 });

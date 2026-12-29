@@ -81,7 +81,7 @@ function runUninstall(home, args, extraEnv = {}) {
         ...installEnv(home),
         CODEX_HOME: extraEnv.CODEX_HOME || path.join(home, '.codex'),
         RALLUMI_CODEX_CLI: '',
-        PATH: extraEnv.PATH || `/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin`,
+        PATH: [path.dirname(process.execPath), '/usr/bin', '/bin', '/usr/sbin', '/sbin', '/opt/homebrew/bin'].join(path.delimiter),
         ROOM_PORT: extraEnv.ROOM_PORT || process.env.ROOM_PORT || '4321',
         ...extraEnv
       },
@@ -240,7 +240,6 @@ test('uninstall refuses a missing or unexpected Rallumi folder', async () => {
 test('uninstall without Codex still removes program files and explains manual plugin removal', async () => {
   const { home, base } = await makeHome();
   const result = await runUninstall(home, ['--yes'], {
-    PATH: '/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin',
     ROOM_PORT: String(await freePort())
   });
   assert.equal(result.code, 0, result.output);
