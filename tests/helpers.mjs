@@ -211,8 +211,8 @@ export function spawnService({ port, dataDir, tokenFile, workspace }) {
   }));
   let stdout = '';
   let stderr = '';
-  child.stdout.on('data', chunk => { stdout += chunk; });
-  child.stderr.on('data', chunk => { stderr += chunk; });
+  child.stdout.setEncoding('utf8').on('data', chunk => { stdout += chunk; });
+  child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
   child.output = () => ({ stdout, stderr });
   return child;
 }
@@ -268,8 +268,8 @@ export async function startService(t, { codex } = {}) {
     stdio: windows ? ['ignore', 'pipe', 'pipe', 'ipc'] : ['ignore', 'pipe', 'pipe']
   }));
   let output = '';
-  child.stdout.on('data', chunk => { output += chunk; });
-  child.stderr.on('data', chunk => { output += chunk; });
+  child.stdout.setEncoding('utf8').on('data', chunk => { output += chunk; });
+  child.stderr.setEncoding('utf8').on('data', chunk => { output += chunk; });
   const origin = 'http://127.0.0.1:' + port;
   const headers = { Authorization: 'Bearer ' + token };
   const started = Date.now();

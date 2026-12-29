@@ -155,6 +155,7 @@ test('a read-only log destination does not crash the service', async () => {
     });
     assert.equal(ready, true);
     assert.equal(child.exitCode, null);
+    if (readOnly !== logDir) assert.equal(await readFile(readOnly, 'utf8'), 'untouched');
   } finally {
     await chmod(readOnly, 0o700).catch(() => {});
     await stopChild(child);
