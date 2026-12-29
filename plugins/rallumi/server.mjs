@@ -4,9 +4,9 @@ import { readFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { loadServiceIdentity } from '../../service/identity.mjs';
+import { identityMatches, loadServiceIdentity } from '../../service/identity.mjs';
 import {
-  checkServicePort, ensureCurrentService, inspectRunningService, portIsOpen, serviceOrigin, stopRallumiService
+  checkServicePort, ensureCurrentService, inspectRunningService, portIsOpen, readHealth, serviceOrigin, stopRallumiService
 } from '../../service/lifecycle.mjs';
 import { version } from '../../service/version.mjs';
 import { logRelayFailure } from './relay-log.mjs';
@@ -77,11 +77,19 @@ async function currentService(token) {
   return inspectRunningService({ origin, token, expected: expectedIdentity });
 }
 async function waitUntilCurrent(token, attempts) {
-  for (let attempt=0; attempt<attempts; attempt++) {
-    if ((await currentService(token)).state==='current') return true;
-    await delay(100);
+  const interval=100;
+  // On Windows give all retries one slow-start window, including time
+  // spent waiting for HTTP. A hung listener used to cost 9 full timeouts.
+  const deadline=process.platform==='win32' ? performance.now()+(attempts+1)*interval : Infinity;
+  for (let attempt=0; attempt<=attempts; attempt++) {
+    const remaining=Math.ceil(deadline-performance.now());
+    if (remaining<=0) break;
+    const probe=await readHealth({origin,token,timeoutMs:Number.isFinite(remaining) ? remaining : undefined});
+    if (probe.ok && identityMatches(probe.health,expectedIdentity)) return true;
+    if (attempt===attempts || performance.now()+interval>=deadline) break;
+    await delay(interval);
   }
-  return (await currentService(token)).state==='current';
+  return false;
 }
 async function recoverHungService(token) {
   const child=service;

@@ -91,16 +91,13 @@ test('plugin restarts a hung local service after repeated health failures', asyn
     return waitForId(plugin, id, 45000);
   }
 
-  let recovered = false;
-  for (let id = 2; id <= 8; id++) {
+  // Polling during a single relay must never exhaust the three-failure limit.
+  for (const id of [2, 3]) {
     const reply = await chatRequest(id);
-    const status = reply.result?._meta?.status;
-    if (status !== 200) continue;
-    const originalDead = await waitFor(() => childStopped(hung), { timeoutMs: 2000 });
-    if (originalDead) {
-      recovered = true;
-      break;
-    }
+    assert.equal(reply.result?._meta?.status, 503);
+    assert.equal(childStopped(hung), false);
   }
-  assert.equal(recovered, true, 'hung service should be terminated and replaced');
+  const recovered = await chatRequest(4);
+  assert.equal(recovered.result?._meta?.status, 200);
+  assert.equal(await waitFor(() => childStopped(hung), { timeoutMs: 2000 }), true);
 });
