@@ -28,9 +28,11 @@ export function matchesServiceCommand(command, executable, hints) {
 const inspect = String.raw`
   $ErrorActionPreference = 'Stop'
   [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
-  # Avoid scanning every installed PowerShell module on a cold runner.
-  Import-Module ($PSHOME + '\Modules\CimCmdlets\CimCmdlets.psd1')
+  # CimCmdlets calls Set-Alias during import. Load its dependency first so
+  # a cold profile never has to discover it across all installed modules.
+  $PSModuleAutoLoadingPreference = 'None'
   Import-Module ($PSHOME + '\Modules\Microsoft.PowerShell.Utility\Microsoft.PowerShell.Utility.psd1')
+  Import-Module ($PSHOME + '\Modules\CimCmdlets\CimCmdlets.psd1')
   $p = Get-CimInstance Win32_Process -Filter ('ProcessId=' + [int]$env:RALLUMI_CHECK_PID)
   if (!$p) { exit 1 }
   if ($p.Name -ne 'node.exe') { exit 2 }
@@ -58,6 +60,9 @@ export function windowsServicePid(port, hints) {
     ...options, env: { ...process.env, RALLUMI_CHECK_PID: String(pid) }
   });
   if (owner() !== pid) throw error;
+  if (child.error?.code === 'ETIMEDOUT') {
+    throw new Error(error.message + ' (PowerShell timeout / PowerShell 超时)');
+  }
   if (child.status === 2) return null;
   if (child.status !== 0) throw error;
   let info;
