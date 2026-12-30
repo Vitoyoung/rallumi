@@ -53,7 +53,8 @@
     <li>以普通用户双击 <code>Install Rallumi.bat</code>。如果 PATH 中没有兼容的 Node，Windows PowerShell 会从 nodejs.org 下载专用的 Node.js 24.24.0，核对 SHA-256 后才运行。</li>
     <li>重新打开 Codex，在侧栏查找 Rallumi。可以在初始群尝试 <code>@Coordinator 你好</code>，或新建群聊，选择<strong>成员 → 添加成员</strong>，添加 <code>Lead</code> 后发送 <code>@Lead 你好</code>。真实任务使用你登录的 Codex 账号。</li>
   </ol>
-  <p><strong>验证范围</strong> · 已用商店版自带的 CLI 注册插件，读取全局入口和 HTML。已在本地测试宿主中打开面板，发送中文消息并收到模拟回复。尚未验证 Codex 内实际侧栏显示、真实模型回复、桌面端重启、Windows ARM 或 WSL。</p>
+  <p><strong>找不到侧栏入口？</strong>按 <strong>Win + R</strong>，粘贴 <code>codex://plugins/rallumi@rallumi-preview/app/rallumi_open</code> 并回车，直接请求打开已安装的群聊面板。</p>
+  <p><strong>验证范围</strong> · Codex 重启后已报告插件就绪。使用直达链接后服务启动，面板连续请求未报错。本地测试宿主显示了中文消息的模拟回复。侧栏实际显示、原有会话绑定、真实模型回复、桌面重启后的历史记录、ARM64 和 WSL 仍待验证。</p>
   <h2>Windows 数据、升级和卸载</h2>
   <p>在资源管理器中打开 <code>%LOCALAPPDATA%\Rallumi Preview</code>。升级或卸载前请完全退出 Codex。运行新版安装程序可保留已有数据。商店更新 Codex 后，也可以重新安装来刷新 CLI 路径。若提示文件占用，请退出 Codex 后重试。</p>
   <p>双击 <code>Uninstall Rallumi.bat</code>。直接回车会保留 <code>data</code>（含附件）、<code>workspace</code> 和 <code>connection</code>。只有输入 <code>DELETE ALL RALLUMI DATA</code> 才会一并删除这些数据。输入其他非空内容会取消卸载。关联的 Codex 对话仍会保留。若插件或来源仍存在，请在 Codex 中移除 Rallumi 和 <code>rallumi-preview</code>。</p>

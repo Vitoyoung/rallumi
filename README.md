@@ -91,7 +91,9 @@ Edit the shared interface in `service/public/`. The build bundles it into `plugi
 2. Sign in to Codex, quit it completely, then double-click **Install Rallumi.bat** as your regular user. It looks for the Store CLI and checks for plugin support. Use Node.js 24+ with `node:sqlite`. If a compatible Node is missing from PATH, Windows PowerShell fetches a private Node.js 24.24.0 from nodejs.org and checks its pinned [SHA-256](https://nodejs.org/dist/v24.24.0/SHASUMS256.txt) before use.
 3. Reopen Codex and look for **Rallumi** in the sidebar. The starter group has four agents. Try `@Coordinator Hello`. For `@Lead`, create a group and choose **Members → Add member** to add a member named `Lead` first. Real requests use your signed-in Codex account.
 
-**Verification boundary.** The Windows CLI installed and removed the local source and plugin. The bundled app-server exposed the global entry and served the panel. A local test host exercised group creation, membership and a Chinese @mention with a simulated reply. The actual sidebar, signed-in conversations, live replies and persistence across a full desktop restart still need a desktop walkthrough. ARM64 and WSL are untested.
+**Missing sidebar entry?** Press **Win + R**, paste `codex://plugins/rallumi@rallumi-preview/app/rallumi_open` and press Enter. This requests the installed group chat directly.
+
+**What was tested.** After a desktop restart Codex reported the plugin ready. Opening the direct link started the service and Codex made repeated panel requests without errors. Group creation, membership and a Chinese mention were tested in a local host with a simulated reply. Sidebar visibility, linked conversations, live replies and history after a full desktop restart still need visual verification. ARM64 and WSL are untested.
 
 ### Windows data and upgrades
 
