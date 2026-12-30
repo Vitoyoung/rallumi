@@ -140,3 +140,30 @@ test('archiving a room releases its in-memory SQLite handle', async t => {
   const reopened = await service.request('/api/state?room=' + roomId);
   assert.equal(reopened.json.roomId, roomId);
 });
+
+test('permanent deletion is confirmed, archive-only, and never reuses the group id', async t => {
+  const service = await startService(t);
+  const created = await service.request('/api/groups?room=1', {method:'POST',body:{name:'Disposable'}});
+  assert.equal(created.response.status,201);
+  const id = created.json.id;
+  await service.request('/api/state?room='+id);
+  const post = (route, body={}) => service.request('/api/group/'+route+'?room='+id,{method:'POST',body});
+  const confirmation = {confirm:true,name:'Disposable'};
+  assert.equal((await post('delete',confirmation)).response.status,409);
+  assert.equal((await post('archive')).response.status,200);
+  assert.equal((await post('delete')).response.status,400);
+  assert.equal((await post('delete',{confirm:true,name:'Wrong group'})).response.status,400);
+  assert.equal((await post('delete',confirmation)).response.status,200);
+  const state = (await service.request('/api/state?room=1')).json;
+  assert.ok(!state.groups.some(group=>group.id===id));
+  assert.ok(!state.archivedGroups.some(group=>group.id===id));
+  assert.equal((await post('restore')).response.status,404);
+  const db = new DatabaseSync(path.join(service.data,'room.sqlite'),{readOnly:true});
+  try {
+    assert.equal(db.prepare('SELECT id FROM room WHERE id=?').get(id),undefined);
+    assert.equal(db.prepare('SELECT room_id FROM group_archive WHERE room_id=?').get(id),undefined);
+  } finally { db.close(); }
+  const recreated = await service.request('/api/groups?room=1',{method:'POST',body:{name:'Disposable'}});
+  assert.equal(recreated.response.status,201);
+  assert.ok(recreated.json.id > id);
+});

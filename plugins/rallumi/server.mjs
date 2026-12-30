@@ -54,7 +54,7 @@ const bridge={
 };
 const reads=new Set(['state','projects','threads','skills','member/location','compose','attachment']);
 const writes=new Set([
-  'preferences','groups','group/restore','group/archive','group/rename','group/avatar','group/visibility',
+  'preferences','groups','group/restore','group/delete','group/archive','group/rename','group/avatar','group/visibility',
   'member','member/remove','member/location','member/rename','member/profile','member/settings','member/conversation',
   'organization','retry','approval','task/save','message','message/remove','pause',
   'native-queue/cancel','native-queue/stop-sync','attachment','file/open'
