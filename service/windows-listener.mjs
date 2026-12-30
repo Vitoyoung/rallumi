@@ -28,6 +28,9 @@ export function matchesServiceCommand(command, executable, hints) {
 const inspect = String.raw`
   $ErrorActionPreference = 'Stop'
   [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+  # Avoid scanning every installed PowerShell module on a cold runner.
+  Import-Module ($PSHOME + '\Modules\CimCmdlets\CimCmdlets.psd1')
+  Import-Module ($PSHOME + '\Modules\Microsoft.PowerShell.Utility\Microsoft.PowerShell.Utility.psd1')
   $p = Get-CimInstance Win32_Process -Filter ('ProcessId=' + [int]$env:RALLUMI_CHECK_PID)
   if (!$p) { exit 1 }
   if ($p.Name -ne 'node.exe') { exit 2 }

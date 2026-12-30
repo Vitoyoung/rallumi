@@ -1,6 +1,9 @@
 # Used only without a working Node.js 24+ on PATH. Keep ASCII for Windows PowerShell 5.1.
 param([Parameter(Mandatory)][ValidateSet('install','uninstall')][string]$Action)
 $ErrorActionPreference = 'Stop'
+# A fresh profile may have no module discovery cache.
+Import-Module ($PSHOME + '\Modules\Microsoft.PowerShell.Management\Microsoft.PowerShell.Management.psd1')
+Import-Module ($PSHOME + '\Modules\Microsoft.PowerShell.Utility\Microsoft.PowerShell.Utility.psd1')
 $version = 'v24.24.0'
 # https://nodejs.org/dist/v24.24.0/SHASUMS256.txt
 $hashes = @{
