@@ -264,7 +264,7 @@ const server=http.createServer(async(req,res)=>{
     // Older Codex plugin bridges only allow-listed the display settings route.
     const appPreferences=url.pathname==='/api/preferences' ||
       (url.pathname==='/api/group/visibility' && url.searchParams.get('scope')==='app');
-    const globalRoute=appPreferences || ['/api/groups','/api/group/restore'].includes(url.pathname);
+    const globalRoute=appPreferences || ['/api/groups','/api/group/restore','/api/group/delete'].includes(url.pathname);
     if (!available && !globalRoute) return json(404,{error:'群聊不存在或已归档'});
     if (req.method === 'GET' && url.pathname === '/api/projects') {
       return json(200,{projects:await listLocalProjects(rpc),cwd});
@@ -316,13 +316,39 @@ const server=http.createServer(async(req,res)=>{
     if (url.pathname === '/api/groups') {
       const name=validateGroupName(b.name);
       if (db.prepare('SELECT 1 FROM groups WHERE name=?').get(name)) throw Error('已有同名群聊或归档');
-      const result=db.prepare('INSERT INTO groups(name) VALUES(?)').run(name);
+      const result=db.prepare('INSERT INTO groups(id,name) SELECT COALESCE(MAX(id),0)+1,? FROM (SELECT id FROM groups UNION ALL SELECT room_id AS id FROM group_deleted)').run(name);
       broadcast();
       return json(201,{id:Number(result.lastInsertRowid),name});
     }
     if (url.pathname==='/api/group/restore') {
+      if (!db.prepare('SELECT 1 FROM groups WHERE id=?').get(id)) return json(404,{error:'群聊不存在或已归档'});
       db.prepare('DELETE FROM group_archive WHERE room_id=?').run(id);
       broadcast();
+      return json(200,{ok:true});
+    }
+    if (url.pathname === '/api/group/delete') {
+      const archived = groups(true).find(group => group.id === id);
+      if (!archived) return json(409,{error:'只能永久删除已归档群聊'});
+      if (b.confirm !== true || b.name !== archived.name) return json(400,{error:'请确认永久删除群聊'});
+      if (rooms.has(id) || groupOperations.has(id) || roomMutations.has(id)) {
+        return json(409,{error:'群设置正在更新，请稍候再试'});
+      }
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        db.prepare('INSERT INTO group_deleted(room_id) VALUES(?)').run(id);
+        db.prepare('DELETE FROM room WHERE id=?').run(id);
+        db.prepare('DELETE FROM group_avatars WHERE group_id=?').run(id);
+        db.prepare('DELETE FROM group_archive WHERE room_id=?').run(id);
+        db.prepare('DELETE FROM groups WHERE id=?').run(id);
+        db.exec('COMMIT');
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+      broadcast();
+      // The existing cleanup process removes unreferenced managed uploads,
+      // while preserving files that are still referenced by other groups.
+      void cleanupOrphanedAttachments(db, dir).catch(error => console.warn('附件清理失败：'+error.message));
       return json(200,{ok:true});
     }
     if (groupOperations.has(id)) return json(409,{error:'正在更新群聊会话，请稍候再试'});
@@ -474,12 +500,13 @@ try {
   db = openDatabase(dbPath);
   db.exec('CREATE TABLE IF NOT EXISTS groups(id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE)');
   db.exec('CREATE TABLE IF NOT EXISTS group_archive(room_id INTEGER PRIMARY KEY)');
+  db.exec('CREATE TABLE IF NOT EXISTS group_deleted(room_id INTEGER PRIMARY KEY)');
   db.exec('CREATE TABLE IF NOT EXISTS group_avatars(group_id INTEGER PRIMARY KEY, attachment_id TEXT NOT NULL)');
   db.exec('CREATE TABLE IF NOT EXISTS independent_conversations(id TEXT PRIMARY KEY)');
   db.exec('CREATE TABLE IF NOT EXISTS attachment(id TEXT PRIMARY KEY, room INTEGER NOT NULL, name TEXT NOT NULL, path TEXT NOT NULL, type TEXT, size INTEGER NOT NULL, created INTEGER)');
   try { db.exec('ALTER TABLE attachment ADD COLUMN created INTEGER'); } catch {}
   db.exec('CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
-  db.prepare('INSERT OR IGNORE INTO groups VALUES(1,?)').run('Rallumi Starter Group');
+  db.prepare('INSERT OR IGNORE INTO groups SELECT 1,? WHERE NOT EXISTS (SELECT 1 FROM group_deleted WHERE room_id=1)').run('Rallumi Starter Group');
   db.exec('CREATE TABLE IF NOT EXISTS room(id INTEGER PRIMARY KEY, data TEXT NOT NULL)');
   for (const record of db.prepare("SELECT id FROM room WHERE EXISTS (SELECT 1 FROM json_each(data,'$.nativeQueue')) OR EXISTS (SELECT 1 FROM json_each(data,'$.handoffBatches'))").all()) openRoom(record.id);
   const sweepAttachments = () => cleanupOrphanedAttachments(db, dir).catch(error => console.warn('附件清理失败：'+error.message));

@@ -47,6 +47,79 @@ function updateLanguage(value) {
 let historyDay = '', newMessageCount = 0;
 let stopping=false;
 let state, connected=false, sending=false, historyCount=-1, memberKey='', appearanceKey='', searchEpoch=0, cursor, searchTimer;
+const tourKey = 'rallumi-onboarding-v1';
+let tour = null;
+let tourInitialized = false;
+try {
+  const saved = JSON.parse(localStorage.getItem(tourKey) || 'null');
+  if (saved && Number.isInteger(saved.step) && saved.step >= 0 && saved.step <= 4) {
+    tour = saved;
+    tourInitialized = true;
+  }
+} catch {}
+function setTour(step, group = tour?.group ?? null) {
+  tour = {step, group};
+  tourInitialized = true;
+  try { localStorage.setItem(tourKey, JSON.stringify(tour)); } catch {}
+  renderTour();
+}
+function renderTour() {
+  const panel = $('onboarding');
+  if (!tourInitialized && connected && state) {
+    const fresh = state.groups.length === 1 && state.groups[0].name === 'Rallumi Starter Group' &&
+      !state.messages.length && !state.archivedGroups?.length;
+    setTour(fresh ? 0 : 4);
+    return;
+  }
+  const active = connected && state && tour && tour.step < 4;
+  panel.hidden = !active;
+  const inGroup = active && tour.group === roomId;
+  $('onboarding-group-note').hidden = !(active && tour.step === 0 && !groupEditTarget);
+  $('onboarding-member-note').hidden = !(inGroup && tour.step === 1);
+  $('onboarding-org-note').hidden = !(inGroup && [1,2].includes(tour.step));
+  if (!active) return;
+  if (tour.step > 0 && !state.groups.some(group => group.id === tour.group)) {
+    setTour(0, null);
+    return;
+  }
+  if (inGroup && tour.step === 1 && state.members.length) {
+    setTour(2);
+    return;
+  }
+  if (inGroup && tour.step === 3 && state.messages.some(message => message.author === '你')) {
+    setTour(4);
+    return;
+  }
+  const steps = [
+    [t('创建你的群聊'), t('从一个自己的群聊开始，将相关的 Codex Agent 放在一起。'), t('新建群聊')],
+    [t('添加协作成员'), t('添加一个成员，可以选择新会话，也可以续接已有 Codex 会话。'), t('添加成员')],
+    [t('安排团队协作'), t('添加更多成员，并在组织架构中拖动箭头设置上下级。完成后进入下一步。'), t('打开群成员')],
+    [t('发送第一条消息'), t('输入 @ 并选择一个成员，写下你的问题，再点击发送。'), t('点名群成员')]
+  ];
+  const [title, copy, action] = steps[tour.step];
+  $('onboarding-progress').textContent = t('新手引导 · {0}/4', tour.step + 1);
+  $('onboarding-title').textContent = title;
+  $('onboarding-copy').textContent = copy;
+  $('onboarding-action').textContent = tour.step > 0 && !inGroup ? t('返回引导群聊') : action;
+  $('onboarding-next').hidden = !(inGroup && tour.step === 2);
+  $('onboarding-org-note').textContent = tour.step === 1
+    ? t('点击添加成员，选择会话来源。')
+    : t('添加更多成员，并在组织架构中拖动箭头设置上下级。完成后进入下一步。');
+}
+$('onboarding-skip').onclick = () => setTour(4);
+$('guide-restart').onclick = () => { $('guide').close(); setTour(0, null); };
+$('onboarding-next').onclick = () => setTour(3);
+$('onboarding-action').onclick = () => {
+  if (!connected || !tour) return;
+  if (tour.step > 0 && tour.group !== roomId) { openGroup(tour.group); return; }
+  if (tour.step === 0) editGroup();
+  if (tour.step === 1) {
+    $('open-organization').click();
+    $('invite').click();
+  }
+  if (tour.step === 2) $('open-organization').click();
+  if (tour.step === 3) $('mention-open').click();
+};
 async function api(route,data,id=roomId){
   const url = new URL('/api/'+route,location.origin==='null' ? 'http://127.0.0.1:4317' : location.origin);
   url.searchParams.set('room',id);
@@ -365,6 +438,7 @@ function controls(){
   $('export-history').disabled = !connected || !roomId;
   $('pick-skill').disabled = !connected || !state?.members.length;
   if ($('guide').open) updateGuide();
+  renderTour();
   $('pause').disabled=!connected || !roomId || !!state?.managing || stopping;
   $('stop-discussion').hidden=!state?.discussionControls || !(state.paused || state.active.length || state.retries?.length);
   $('stop-discussion').disabled=!connected || !roomId || !!state?.managing || stopping;
@@ -599,10 +673,12 @@ function render(s){
       remove.type = 'button';
       remove.setAttribute('aria-label',t('移除成员 {0}',m.name));
       remove.onclick = async () => {
-        if (!window.confirm(t('将「{0}」移出当前群聊？其历史消息和 Codex 会话会保留。',m.name))) return;
-        $('member-management-error').textContent='';
-        try { await api('member/remove',{name:m.name},s.roomId); }
-        catch(error) { $('member-management-error').textContent=diagnostic(error.message); }
+        confirmAction({
+          title: t('移除成员 {0}', m.name),
+          description: t('将「{0}」移出当前群聊？其历史消息和 Codex 会话会保留。',m.name),
+          label: t('移除'), destructive: true,
+          action: () => api('member/remove',{name:m.name},s.roomId)
+        });
       };
       const item = el('div','member-row');
       const actions=el('details','member-row-actions');
@@ -681,7 +757,11 @@ function render(s){
       }
       retry.onclick=()=>recover(false);
       fork.onclick=()=>{
-        if (window.confirm(t('创建带历史记录的 Codex 分支，并将该成员切换到分支继续这条消息？之后群聊会写入分支，原会话仍可单独查看。'))) void recover(true);
+        confirmAction({
+          title: t('确认操作'), label: t('确认'),
+          description: t('创建带历史记录的 Codex 分支，并将该成员切换到分支继续这条消息？之后群聊会写入分支，原会话仍可单独查看。'),
+          action: () => recover(true)
+        });
       };
       actions.append(retry,fork,status);
       entry.append(actions);
@@ -723,10 +803,15 @@ function render(s){
         const stop=el('button','',t('停止同步'));
         stop.type='button';
         stop.onclick=async ()=>{
-          if (!window.confirm(t('停止在群聊同步这一轮？Codex 原会话仍可继续处理。'))) return;
-          stop.disabled=true;
-          try { await api('native-queue/stop-sync',{clientId:a.stopSyncId},s.roomId); }
-          catch (error) { stop.disabled=false; fail(error); }
+          confirmAction({
+            title: t('停止同步'), label: t('停止同步'),
+            description: t('停止在群聊同步这一轮？Codex 原会话仍可继续处理。'),
+            action: async () => {
+              stop.disabled=true;
+              try { await api('native-queue/stop-sync',{clientId:a.stopSyncId},s.roomId); }
+              catch (error) { stop.disabled=false; throw error; }
+            }
+          });
         };
         updated.lastElementChild.append(stop);
       }
@@ -1071,6 +1156,7 @@ function openGroup(id, {openMembers=false}={}) {
   $('task-editor').close();
   $('group-settings').close();
   $('picker').close();
+  $('dialog').close();
   $('settings').close();
   renderTasks();
   memberKey = '';
@@ -1116,6 +1202,36 @@ function openGroup(id, {openMembers=false}={}) {
     $('status').textContent = t('连接中断，正在重连');
     controls();
   };
+}
+// Native browser confirmation dialogs can be suppressed by the Codex host iframe.
+function confirmAction({ title, description, label, action, destructive = false }) {
+  const dialog = $('action-confirmation');
+  if (dialog.open) return;
+  const submit = $('confirmation-submit');
+  const cancel = $('confirmation-cancel');
+  const error = $('confirmation-error');
+  $('confirmation-title').textContent = title;
+  $('confirmation-description').textContent = description;
+  error.textContent = '';
+  submit.textContent = label;
+  submit.classList.toggle('destructive', destructive);
+  submit.disabled = cancel.disabled = false;
+  cancel.onclick = () => dialog.close();
+  dialog.oncancel = event => { if (submit.disabled) event.preventDefault(); };
+  submit.onclick = async () => {
+    submit.disabled = cancel.disabled = true;
+    error.textContent = '';
+    try {
+      await action();
+      dialog.close();
+    } catch (failure) {
+      error.textContent = diagnostic(failure.message);
+    } finally {
+      submit.disabled = cancel.disabled = false;
+    }
+  };
+  dialog.showModal();
+  cancel.focus({preventScroll:true});
 }
 function closeGroupMenu(restoreFocus=false) {
   $('group-menu').hidden=true;
@@ -1172,6 +1288,7 @@ function editGroup(group=null) {
   $('submit-group').textContent=group ? t('保存群名') : t('创建群聊');
   $('group-name').value=group?.name || '';
   $('group-error').textContent='';
+  $('onboarding-group-note').hidden = !(tour?.step === 0 && !group);
   $('group-dialog').showModal();
 }
 function renderArchivedGroups() {
@@ -1190,7 +1307,22 @@ function renderArchivedGroups() {
         openGroup(group.id);
       } catch (error) { $('archived-groups-error').textContent=diagnostic(error.message); restore.disabled=false; }
     };
-    row.append(el('span','',group.name),restore);
+    const purge = el('button','danger-action',t('永久删除'));
+    purge.type = 'button';
+    purge.setAttribute('aria-label',t('永久删除 {0}',group.name));
+    purge.onclick=()=>confirmAction({
+      title:t('永久删除群聊'),
+      description:t('永久删除「{0}」及其 Rallumi 聊天记录和设置？此操作无法撤销，关联的 Codex 原会话会保留。',group.name),
+      label:t('永久删除'), destructive:true,
+      action:async()=>{
+        await api('group/delete',{confirm:true,name:group.name},group.id);
+        row.remove();
+        if (!$('archived-group-list').children.length) $('archived-groups').close();
+      }
+    });
+    const actions=el('div','archived-group-actions');
+    actions.append(restore,purge);
+    row.append(el('span','',group.name),actions);
     return row;
   }));
 }
@@ -1201,12 +1333,23 @@ $('show-archived-groups').onclick=()=>{
 $('close-archived-groups').onclick=()=>$('archived-groups').close();
 $('create').onclick = () => editGroup();
 $('rename-group').onclick=()=>editGroup(groupMenuTarget.group);
-$('archive-group').onclick=async()=>{
-  const {group}=groupMenuTarget;
+$('archive-group').onclick=()=>{
+  const group = groupMenuTarget?.group;
+  if (!group) return;
   closeGroupMenu();
-  if (!window.confirm(t('删除「{0}」？群聊会移到已归档群聊，历史和 Codex 会话保留。',group.name))) return;
-  try { await api('group/archive',{},group.id); }
-  catch (error) { fail(error); }
+  confirmAction({
+    title: t('删除群聊'),
+    description: t('删除「{0}」？群聊会移到已归档群聊，历史和 Codex 会话保留。', group.name),
+    label: t('删除群聊'),
+    destructive: true,
+    action: async () => {
+      await api('group/archive', {}, group.id);
+      if (roomId === group.id) {
+        const next = state?.groups.find(item => item.id !== group.id);
+        openGroup(next?.id ?? 0);
+      }
+    }
+  });
 };
 $('close-group').onclick = () => $('group-dialog').close();
 $('new-group').onsubmit = async event => {
@@ -1217,7 +1360,11 @@ $('new-group').onsubmit = async event => {
   try {
     const group = await api(target ? 'group/rename' : 'groups',{name:$('group-name').value},target?.id ?? roomId);
     $('group-dialog').close();
-    if (!target) openGroup(group.id,{openMembers:true});
+    if (!target) {
+      const guided = tour?.step === 0;
+      openGroup(group.id,{openMembers:true});
+      if (guided) setTour(1, group.id);
+    }
   } catch (error) { $('group-error').textContent = diagnostic(error.message); }
   finally { submit.disabled = false; }
 };

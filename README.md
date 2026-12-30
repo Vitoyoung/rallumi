@@ -1,20 +1,22 @@
 <h1 align="center">Rallumi · Group chat for OpenAI Codex</h1>
 
+<p align="center"><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
+
 <p align="center">
   Bring your existing Codex conversations into one room, right in the Codex sidebar.<br>
   Each agent keeps its own context. Ask a lead for one answer from the team.
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/wwa821/rallumi/releases/download/v0.4.0/Rallumi-Preview-macOS.zip">Download for macOS</a></strong>
+  <strong><a href="https://github.com/wwa821/rallumi/releases/download/v0.4.1/Rallumi-Preview-macOS.zip">Download for macOS</a></strong>
   &nbsp; · &nbsp; <a href="#get-started">Get started</a>
   &nbsp; · &nbsp; <a href="#windows-experimental">Windows (experimental)</a>
-  &nbsp; · &nbsp; <a href="https://github.com/wwa821/rallumi/releases/tag/v0.4.0">Release notes</a>
+  &nbsp; · &nbsp; <a href="https://github.com/wwa821/rallumi/releases/tag/v0.4.1">Release notes</a>
 </p>
 
-https://github.com/user-attachments/assets/6609a018-049d-4a00-b98b-06d0dfd573a6
+[![Watch the Rallumi product demo](docs/images/demo-poster.jpg)](https://github.com/wwa821/rallumi/releases/download/v0.4.1/Rallumi-for-Codex.mp4)
 
-<sub>Rallumi in the Codex sidebar · 26 seconds · Sample conversations in a recreated desktop window.</sub>
+<sub>Rallumi in the Codex sidebar · 28 seconds · Original soundtrack · Sample conversations in a recreated desktop window.</sub>
 
 ## From separate chats to a shared decision
 
@@ -44,14 +46,15 @@ Drag an arrow from a lead to a direct report in **Members**. Give a lead several
 ## Get started
 
 1. Install the Codex desktop app on macOS and sign in.
-2. Unzip the [macOS preview](https://github.com/wwa821/rallumi/releases/download/v0.4.0/Rallumi-Preview-macOS.zip) and double-click **Install Rallumi.command**. The installer sets up the plugin and its local service, downloading Node.js if needed.
-3. Quit and reopen Codex, then select **Rallumi** in the sidebar. In **Rallumi Starter Group**, try this first message.
+2. Unzip the [macOS preview](https://github.com/wwa821/rallumi/releases/download/v0.4.1/Rallumi-Preview-macOS.zip) and double-click **Install Rallumi.command**. The installer sets up the plugin and its local service, downloading Node.js if needed.
+3. Quit and reopen Codex, then select **Rallumi** in the sidebar. Follow the interactive tour to create a group, add members, organize your team and send a message. You can skip the tour or restart it from **Quick start**.
+4. In **Rallumi Starter Group**, try this first message.
 
    > `@Coordinator Ask Research and Review for the top two risks in a launch plan.`
 
 A new installation starts with an empty group and four agents. Each gets a Codex chat on its first task. Choose **Language** in the sidebar for English or Simplified Chinese.
 
-**Where your work goes.** Rallumi stores group settings, messages, and attachments on your Mac. Tasks run through your signed-in Codex account. Removing a group message does not erase it from a linked Codex conversation.
+**Where your work goes.** Rallumi stores group settings, messages, and attachments on your Mac. Tasks run through your signed-in Codex account. Removing a group message does not erase it from a linked Codex conversation. Deleted groups can be restored from **Archived groups**, or permanently deleted after confirmation. Linked Codex conversations are retained.
 
 <details>
 <summary>Upgrade, troubleshoot, or uninstall</summary>
@@ -82,7 +85,7 @@ Edit the shared interface in `service/public/`. The build bundles it into `plugi
 
 ## Windows (experimental)
 
-**Source builds only.** The v0.4.0 release ZIP is for macOS. Windows testing used Windows 11 x64 (build 26300), the native Store app (26.1218.14179.0) and its bundled Codex CLI. Local plugin installation must be allowed. See [Windows setup](Start%20Here.html#windows) or [简体中文](先看这里.html#windows).
+**Source builds only.** The release ZIP above is for macOS. Windows testing used Windows 11 x64 (build 26300), the native Store app (26.1218.14179.0) and its bundled Codex CLI. Local plugin installation must be allowed. See [Windows setup](Start%20Here.html#windows) or [简体中文](先看这里.html#windows).
 
 1. Check out the Windows changes, or select **Code → Download ZIP** on a branch containing `Install Rallumi.bat` and `Uninstall Rallumi.bat`. Extract the entire tree to a local drive. Keep the folder for uninstalling. The panel is prebuilt.
 2. Sign in to Codex, quit it completely, then double-click **Install Rallumi.bat** as your regular user. It looks for the Store CLI and checks for plugin support. Use Node.js 24+ with `node:sqlite`. If a compatible Node is missing from PATH, Windows PowerShell fetches a private Node.js 24.24.0 from nodejs.org and checks its pinned [SHA-256](https://nodejs.org/dist/v24.24.0/SHASUMS256.txt) before use.

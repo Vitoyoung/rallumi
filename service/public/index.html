@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rallumi</title><link rel="stylesheet" href="/style.css?v=0.4.0"></head><body>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rallumi</title><link rel="stylesheet" href="/style.css?v=0.4.1"></head><body>
 <svg class="icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0">
   <symbol id="rallumi-symbol" viewBox="0 0 100 100">
     <path fill="#a58aff" d="M9 63C12 42 25 24 46 19C52 11 60 9 66 10C73 11 78 17 79 26C88 34 94 48 94 61C97 79 83 88 58 90C32 93 13 87 9 73C8 69 8 66 9 63Z"/>
@@ -65,13 +65,25 @@
 </div>
 <p id="history-export-status" class="history-export-status" role="status" hidden></p>
 <div class="history-viewport"><div class="scroll" id="scroll"><div class="content"><button id="task-announcement" class="task-announcement" type="button" hidden></button><div id="empty"><div class="mark group-avatar" aria-hidden="true"><svg class="avatar-symbol"><use href="#avatar-group"/></svg></div><h2>开始群聊</h2><p id="emptyhint">向全体提问，或在群成员里点名。</p><button type="button" id="empty-guide">使用说明</button></div><div id="history"></div><div id="pending-send"></div><div id="live"></div><div id="approvals"></div></div></div><div class="new-message-indicator" aria-live="polite"><button type="button" id="jump-to-latest" hidden></button></div></div>
-<footer><div id="error" role="alert"></div><form id="compose"><div id="reply-draft" hidden><span id="reply-preview"></span><button type="button" id="cancel-reply" aria-label="取消引用" title="取消引用">×</button></div><textarea rows="2" id="message" aria-label="群消息" aria-autocomplete="list" aria-controls="mention-list" placeholder="发给全体，或输入 @成员名"></textarea><ul id="mention-list" role="listbox" aria-label="点名群成员" hidden></ul><div id="draft-files" aria-label="待发送附件"></div>
+<footer><section id="onboarding" class="onboarding" aria-labelledby="onboarding-title" hidden>
+  <div class="onboarding-top"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#rallumi-symbol"/></svg><div><small id="onboarding-progress"></small><h3 id="onboarding-title"></h3></div><button type="button" id="onboarding-skip">跳过引导</button></div>
+  <p id="onboarding-copy"></p><div class="onboarding-actions"><button type="button" class="primary" id="onboarding-action"></button><button type="button" id="onboarding-next" hidden>下一步</button></div>
+</section><div id="error" role="alert"></div><form id="compose"><div id="reply-draft" hidden><span id="reply-preview"></span><button type="button" id="cancel-reply" aria-label="取消引用" title="取消引用">×</button></div><textarea rows="2" id="message" aria-label="群消息" aria-autocomplete="list" aria-controls="mention-list" placeholder="发给全体，或输入 @成员名"></textarea><ul id="mention-list" role="listbox" aria-label="点名群成员" hidden></ul><div id="draft-files" aria-label="待发送附件"></div>
 <div id="compose-task" hidden></div><div class="actions"><div class="compose-tools">
   <button type="button" id="mention-open" aria-label="点名群成员" aria-expanded="false" aria-controls="mention-list">@</button>
   <button type="button" id="attach" aria-label="添加附件" title="添加附件"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m20 11-8.7 8.7a5.6 5.6 0 0 1-8-8l9-9a3.8 3.8 0 0 1 5.4 5.4l-9 9a2 2 0 0 1-2.8-2.8L14 6.2"/></svg><span>附件</span></button>
   <input type="file" id="file-input" multiple hidden>
   <button type="button" id="pick-skill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 1.8 5.1L16 12l-5.2 1.9L9 19l-1.9-5.1L2 12l5.1-1.9zM18 2v6m-3-3h6m-2 11v5m-2.5-2.5h5"/></svg><span>调用 Skill</span></button>
 </div><div class="send-actions"><span id="send-targets"></span><button id="send" class="primary" disabled><span>发送</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></div></div></form><div class="discussion-actions"><button id="stop-discussion" type="button" hidden>结束当前讨论</button><button id="pause" type="button" disabled>暂停讨论</button></div></footer></section></main>
+<dialog id="action-confirmation" aria-labelledby="confirmation-title">
+  <div class="dialoghead"><h2 id="confirmation-title">确认操作</h2></div>
+  <p id="confirmation-description"></p>
+  <p id="confirmation-error" role="alert"></p>
+  <div class="settings-actions">
+    <button type="button" id="confirmation-cancel">取消</button>
+    <button type="button" class="confirmation-submit" id="confirmation-submit">确认</button>
+  </div>
+</dialog>
 <dialog id="app-settings" aria-labelledby="app-settings-title">
   <div class="dialoghead"><h2 id="app-settings-title">产品设置</h2><button class="dialog-close" type="button" id="close-app-settings" aria-label="关闭">×</button></div>
   <label>界面语言<select id="app-language"><option value="en" lang="en">English</option><option value="zh-CN" lang="zh-CN">简体中文</option></select></label>
@@ -80,7 +92,7 @@
 <dialog id="guide" aria-labelledby="guide-title">
   <div class="dialoghead"><h2 id="guide-title">使用说明</h2><button class="dialog-close" type="button" id="close-guide" aria-label="关闭">×</button></div>
   <div class="guide-content">
-    <p class="guide-intro">把 Codex 会话接进同一个群聊。你可以点名一个 Agent，也可以让它请其他成员协作。</p>
+    <button type="button" id="guide-restart">开始新手引导</button><p class="guide-intro">把 Codex 会话接进同一个群聊。你可以点名一个 Agent，也可以让它请其他成员协作。</p>
     <section class="guide-start">
       <h3>发出第一条消息</h3>
       <p>用下面的示例试试。填入后可以修改，准备好再点发送。</p>
@@ -109,7 +121,7 @@
     </details>
   </div>
 </dialog>
-<dialog id="dialog"><form id="join"><div class="dialoghead"><h2>添加群成员</h2><button class="dialog-close" type="button" id="close" aria-label="关闭">×</button></div><label>会话来源<select id="source"><option value="new">新建 Codex 会话</option><option value="existing">续接已有 Codex 会话</option></select></label>
+<dialog id="dialog"><form id="join"><div class="dialoghead"><h2>添加群成员</h2><button class="dialog-close" type="button" id="close" aria-label="关闭">×</button></div><p class="onboarding-note" id="onboarding-member-note" hidden>选择新建会话，或接入已有 Codex 会话。已有会话会保留上下文。填写名称后加入群聊。</p><label>会话来源<select id="source"><option value="new">新建 Codex 会话</option><option value="existing">续接已有 Codex 会话</option></select></label>
 <div id="new-location">
   <label>存放位置<select id="new-project"><option value="">独立聊天</option></select></label>
   <p id="location-note" aria-live="polite"></p>
@@ -152,7 +164,7 @@
 </dialog><dialog id="group-dialog">
 <form id="new-group">
   <div class="dialoghead"><h2 id="group-editor-title">新建群聊</h2><button class="dialog-close" type="button" id="close-group" aria-label="关闭新建群聊">×</button></div>
-  <label>群名称<input id="group-name" required maxlength="40" placeholder="例如 论文讨论"></label>
+  <p class="onboarding-note" id="onboarding-group-note" hidden>为你的团队取个名字，然后创建群聊。</p><label>群名称<input id="group-name" required maxlength="40" placeholder="例如 论文讨论"></label>
   <p id="group-error" role="alert"></p>
   <button id="submit-group" class="primary">创建群聊</button>
 </form>
@@ -258,7 +270,7 @@
   <div class="settings-actions"><button type="button" class="primary" id="apply-skill" disabled>添加到消息</button></div>
 </dialog><dialog id="organization" aria-labelledby="org-title">
   <div class="dialoghead"><h2 id="org-title">群成员</h2><div class="header-actions"><button type="button" class="primary" id="invite">添加成员</button><button class="dialog-close" type="button" id="org-close" aria-label="关闭群成员">×</button></div></div>
-  <p id="member-management-error" role="alert"></p>
+  <p class="onboarding-note" id="onboarding-org-note" hidden></p><p id="member-management-error" role="alert"></p>
   <section id="org-workspace" aria-labelledby="org-heading">
   <div class="org-heading-row">
     <h3 id="org-heading" class="member-section-title">组织架构</h3>
